@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AgriVision - Smart Farming Dashboard (Demo)</title>
+
+  <!-- Tailwind (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Inter font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- FullCalendar -->
+  <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.4/main.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.4/index.global.min.js"></script>
+
+  <style>
+    body { font-family: 'Inter', sans-serif; background-image: linear-gradient(to bottom right,#f7fdee,#dcfce7,#d0f7dd); min-height:100vh; margin:0; padding:2rem; }
+    .container { max-width:1400px; margin:0 auto; display:grid; gap:2rem; grid-template-columns:1fr; }
+    @media(min-width:1024px){ .container { grid-template-columns: 2fr 1fr; } }
+    .card { background:white; padding:1.25rem; border-radius:1rem; box-shadow: 0 10px 30px -5px rgba(0,0,0,0.08); border:1px solid rgba(229,231,235,0.6); transition:all .25s; }
+    .card:hover{ transform: translateY(-3px); }
+    .btn { display:inline-flex; align-items:center; justify-content:center; font-weight:600; padding:.6rem 1rem; border-radius:.75rem; cursor:pointer; }
+    .text-input{ padding:.6rem .75rem; border-radius:.5rem; border:1px solid #e5e7eb; width:100%; }
+    #preview-image { max-height:320px; object-fit:contain; border-radius:.5rem; }
+    /* simple scrollbars */
+    ::-webkit-scrollbar { width:8px; height:8px; }
+    ::-webkit-scrollbar-thumb { background:#cbd5e1; border-radius:10px; }
+    /* small helper */
+    .small { font-size:.85rem; color:#4b5563; }
+    .badge { padding:.25rem .5rem; border-radius:.5rem; font-weight:600; display:inline-block; }
+  </style>
+</head>
+<body>
+  <!-- Language and voice controls -->
+  <div class="fixed top-4 right-4 z-50 flex items-center gap-2">
+    <select id="languageSelector" class="text-input" style="width:10.5rem;">
+      <option value="en">English</option>
+      <option value="hi">हिन्दी (Hindi)</option>
+      <option value="te">తెలుగు (Telugu)</option>
+      <!-- add other languages as needed -->
+    </select>
+    <button id="voiceStartBtn" class="btn" style="background:#10b981;color:white;">🎤 Speak</button>
+    <button id="ttsToggleBtn" class="btn" style="background:#94a3b8;color:white;">🔊 TTS</button>
+  </div>
+
+  <div class="container">
+    <!-- MAIN -->
+    <main class="space-y-6">
+      <!-- Header -->
+      <header class="card text-center bg-gradient-to-br from-green-50 to-teal-50">
+        <div class="flex flex-col items-center">
+          <div style="width:80px;height:80px;border-radius:999px;background:#ecfdf5;color:#037a3b;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:28px;margin-bottom:.5rem;">Ag</div>
+          <h1 id="title" class="text-4xl font-extrabold text-green-800">AgriVision</h1>
+          <p id="subtitle" class="small">Empowering Farmers with Intelligent Insights</p>
+        </div>
+      </header>
+
+      <!-- AI Pest & Disease Autodetection -->
+      <section id="pestSection" class="card">
+        <h2 class="text-2xl font-bold mb-3" id="pestTitle">AI Pest & Disease Autodetection</h2>
+        <div class="border-2 border-dashed rounded-lg p-4 bg-gray-50 flex flex-col md:flex-row gap-4 items-center">
+          <div style="flex:1;">
+            <img id="preview-image" src="https://placehold.co/800x400/e0ffe0/228B22?text=Upload+Plant+Image" alt="preview" />
+          </div>
+          <div style="flex:1;">
+            <div id="image-placeholder" class="small mb-2">Click upload or use camera to capture plant image (JPG/PNG, &lt;5MB)</div>
+            <input id="fileUpload" type="file" accept="image/*" class="mb-3" />
+            <div class="flex gap-2">
+              <button id="cameraBtn" class="btn" style="background:#6366f1;color:white;">📷 Open Camera</button>
+              <button id="analyzeBtn" class="btn" style="background:#06b6d4;color:white;">🔍 Analyze (Demo)</button>
+            </div>
+            <div id="detectionResult" class="mt-4 p-3 rounded-lg bg-indigo-50 border border-indigo-100 hidden text-indigo-800 font-medium">
+              <div id="detectedLabel">No analysis yet.</div>
+              <div id="detectedAdvice" class="small mt-1"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Personalized Crop Calendar -->
+      <section id="calendarSection" class="card">
+        <h2 class="text-2xl font-bold mb-3" id="calendarTitle">Personalized Crop Calendar</h2>
+        <div class="grid md:grid-cols-2 gap-4">
+          <div>
+            <label class="small font-semibold" id="labelCropName">Crop Name</label>
+            <input id="cropName" class="text-input mt-1 mb-3" placeholder="e.g., Rice, Wheat, Tomato" />
+            <label class="small font-semibold" id="labelLocation">Location</label>
+            <div class="flex gap-2 mt-1">
+              <input id="cropLocation" class="text-input" placeholder="Andhra Pradesh, Punjab..." />
+              <button id="getPlanBtn" class="btn" style="background:#14b8a6;color:white;">Get Plan</button>
+            </div>
+
+            <div class="mt-4 card bg-teal-50 border-teal-100 p-3">
+              <h3 class="font-bold text-teal-800" id="yourPlanTitle">Your Crop Plan</h3>
+              <div id="cropPlanResult" class="small text-gray-700 mt-2">Enter crop and location for a demo schedule.</div>
+            </div>
+          </div>
+
+          <div>
+            <div id="calendar" style="background:white;border-radius:.5rem;padding:.5rem;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Market Intelligence -->
+      <section id="marketSection" class="card">
+        <h2 class="text-2xl font-bold mb-3" id="marketTitle">Predictive Market Intelligence</h2>
+        <div class="grid md:grid-cols-3 gap-3 items-end">
+          <div>
+            <label class="small font-semibold" id="labelMarketCrop">Select Crop</label>
+            <select id="marketCropSelect" class="text-input mt-1">
+              <option value="">Choose a crop</option>
+              <option value="rice">Rice</option>
+              <option value="wheat">Wheat</option>
+              <option value="corn">Corn</option>
+              <option value="tomato">Tomato</option>
+              <option value="soybean">Soybean</option>
+            </select>
+          </div>
+          <div>
+            <label class="small font-semibold" id="labelMarketRange">Range (weeks)</label>
+            <input id="marketWeeks" type="number" min="4" max="24" value="8" class="text-input mt-1" />
+          </div>
+          <div>
+            <button id="getMarketBtn" class="btn" style="background:#16a34a;color:white;">Get Market Trends</button>
+          </div>
+        </div>
+
+        <div class="mt-4 bg-gray-50 p-3 rounded-lg border border-gray-100">
+          <canvas id="marketChart" style="max-height:300px;"></canvas>
+          <div id="optimalSell" class="small text-gray-600 mt-2"></div>
+        </div>
+      </section>
+
+      <!-- Soil Microbiome Scanner -->
+      <section id="soilSection" class="card">
+        <h2 class="text-2xl font-bold mb-3" id="soilTitle">Soil Microbiome Scanner (Simulated)</h2>
+        <div class="grid md:grid-cols-3 gap-3">
+          <div>
+            <label class="small font-semibold" id="labelSoilId">Soil Sample ID</label>
+            <input id="soilId" class="text-input mt-1" placeholder="e.g., SAMP-001" />
+          </div>
+          <div>
+            <label class="small font-semibold" id="labelSoilType">Soil Type</label>
+            <select id="soilType" class="text-input mt-1">
+              <option value="loam">Loam</option>
+              <option value="sandy">Sandy</option>
+              <option value="clay">Clay</option>
+              <option value="silty">Silty</option>
+            </select>
+          </div>
+          <div class="flex items-center">
+            <button id="scanSoilBtn" class="btn" style="background:#0ea5a4;color:white;">Simulate Soil Scan</button>
+          </div>
+        </div>
+
+        <div id="soilReport" class="hidden mt-4 p-3 rounded-lg bg-white border border-orange-200">
+          <h4 class="font-bold text-orange-700">Soil Health Report</h4>
+          <p class="small mt-1"><strong>Microbial Activity:</strong> <span id="microbialActivity"></span></p>
+          <p class="small"><strong>Nutrient Availability:</strong> <span id="nutrientAvail"></span></p>
+          <p class="small"><strong>Recommendation:</strong> <span id="soilRec"></span></p>
+          <div class="mt-3">
+            <label class="small font-semibold">Soil Health Score</label>
+            <div class="w-full bg-gray-200 rounded-full h-4 mt-1 overflow-hidden">
+              <div id="soilHealthBar" style="height:100%; width:0%; background:linear-gradient(90deg,#f97316,#f59e0b);"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Smart Nutrient Planner -->
+      <section id="nutrientSection" class="card">
+        <h2 class="text-2xl font-bold mb-3" id="nutrientTitle">Smart Nutrient Planner</h2>
+        <div class="grid md:grid-cols-3 gap-3 items-end">
+          <div>
+            <label class="small font-semibold">Crop</label>
+            <select id="nutrCrop" class="text-input mt-1">
+              <option value="wheat">Wheat</option>
+              <option value="rice">Rice</option>
+              <option value="corn">Corn</option>
+              <option value="tomato">Tomato</option>
+            </select>
+          </div>
+          <div>
+            <label class="small font-semibold">Soil Health</label>
+            <select id="nutrSoil" class="text-input mt-1">
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+          <div>
+            <button id="getNutrientBtn" class="btn" style="background:#06b6d4;color:white;">Get Recommendation</button>
+          </div>
+        </div>
+
+        <div id="nutrientResult" class="mt-4 hidden p-3 rounded-lg bg-white border border-gray-100">
+          <h4 class="font-bold">Recommended Nutrients & Schedule</h4>
+          <div id="nutrientTable" class="mt-2 small"></div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- SIDEBAR -->
+    <aside class="space-y-6">
+      <!-- Virtual Assistant / Chat -->
+      <section id="assistantSection" class="card bg-blue-50">
+        <h2 class="text-2xl font-bold mb-3" id="assistantTitle">Virtual Agricultural Assistant</h2>
+        <div id="chatWindow" class="h-48 overflow-y-auto bg-white p-3 rounded-lg border border-blue-200">
+          <div class="flex"><div class="bg-blue-100 text-blue-800 p-2 rounded-lg max-w-[80%]">Hello! How can I help you with your farm today?</div></div>
+        </div>
+        <div class="flex gap-2 mt-3">
+          <input id="chatInput" class="text-input" placeholder="Ask in vernacular or type..." />
+          <button id="sendChatBtn" class="btn" style="background:#6366f1;color:white;">Send</button>
+        </div>
+      </section>
+
+      <!-- Risk Alerts -->
+      <section id="alertSection" class="card bg-red-50">
+        <h2 class="text-2xl font-bold mb-3" id="alertsTitle">Risk Alert System</h2>
+        <div id="alertsList" class="space-y-3">
+          <!-- demo alerts -->
+          <div class="p-3 rounded-lg bg-red-100 text-red-800">URGENT: Brown Planthopper outbreak detected in Punjab.</div>
+          <div class="p-3 rounded-lg bg-yellow-50 text-yellow-700">ALERT: Maize prices predicted to drop next week.</div>
+        </div>
+        <button id="addRandomAlertBtn" class="btn mt-3" style="background:#ef4444;color:white;">Add Random Alert</button>
+      </section>
+
+      <!-- Crop Swap & Co-op -->
+      <section id="coopSection" class="card bg-yellow-50">
+        <h2 class="text-2xl font-bold mb-3" id="coopTitle">Crop Swap & Co-op Advisory</h2>
+        <select id="currentCropSelect" class="text-input mb-2">
+          <option value="">Select current crop</option>
+          <option value="rice">Rice</option>
+          <option value="wheat">Wheat</option>
+          <option value="corn">Corn</option>
+          <option value="cotton">Cotton</option>
+        </select>
+        <div id="coopResult" class="small text-gray-700 mb-2">Recommendations appear here.</div>
+        <div id="coopMap" class="w-full h-36 bg-white rounded-lg flex items-center justify-center text-sm">Neighboring farms map (demo)</div>
+      </section>
+
+      <!-- Insurance & Loans / Advisories -->
+      <section id="schemesSection" class="card bg-white">
+        <h2 class="text-2xl font-bold mb-3" id="schemesTitle">Farm Insurance & Loans</h2>
+        <div class="small text-gray-700 mb-3">Enter estimated area to get demo suggestions.</div>
+        <input id="areaInput" class="text-input mb-2" placeholder="Area (acres)" />
+        <button id="schemeBtn" class="btn" style="background:#4f46e5;color:white;">Check Schemes</button>
+        <div id="schemeResult" class="mt-3 small"></div>
+      </section>
+
+      <!-- Gamified Sustainability Score -->
+      <section id="sustainSection" class="card bg-white">
+        <h2 class="text-2xl font-bold mb-3" id="sustainTitle">Gamified Sustainability Score</h2>
+        <label class="small">Water usage (liters/day)</label>
+        <input id="waterInput" type="number" class="text-input mb-2" value="2000" />
+        <label class="small">Pesticide usage (ml/week)</label>
+        <input id="pestInput" type="number" class="text-input mb-2" value="150" />
+        <button id="calcScoreBtn" class="btn" style="background:#059669;color:white;">Calculate Score</button>
+        <div id="scoreBadge" class="mt-3"></div>
+      </section>
+
+    </aside>
+  </div>
+
+  <!-- SCRIPT: All interactive demo logic -->
+  <script>
+    /******************************
+     * Simple translations object
+     * Add new strings as needed
+     ******************************/
+    const TRANSLATIONS = {
+      en: {
+        title: "AgriVision",
+        subtitle: "Empowering Farmers with Intelligent Insights",
+        pestTitle: "AI Pest & Disease Autodetection",
+        calendarTitle: "Personalized Crop Calendar",
+        marketTitle: "Predictive Market Intelligence",
+        soilTitle: "Soil Microbiome Scanner (Simulated)",
+        assistantTitle: "Virtual Agricultural Assistant",
+        alertsTitle: "Risk Alert System",
+        coopTitle: "Crop Swap & Co-op Advisory",
+        schemesTitle: "Farm Insurance & Loans",
+        nutrientTitle: "Smart Nutrient Planner",
+        sustainTitle: "Gamified Sustainability Score",
+        yourPlanTitle: "Your Crop Plan",
+        labelCropName: "Crop Name",
+        labelLocation: "Location",
+        labelMarketCrop: "Select Crop",
+        labelMarketRange: "Range (weeks)",
+        labelSoilId: "Soil Sample ID",
+        labelSoilType: "Soil Type",
+      },
+      hi: {
+        title: "एग्रीविज़न",
+        subtitle: "किसानों को बुद्धिमान सलाह प्रदान करना",
+        pestTitle: "पौधे के रोग और कीट पहचान (AI)",
+        calendarTitle: "व्यक्तिगत फसल कैलेंडर",
+        marketTitle: "पूर्वानुमानित बाजार बुद्धिमत्ता",
+        soilTitle: "मिट्टी माइक्रोबायोम स्कैनर (नमूना)",
+        assistantTitle: "कृषि वर्चुअल सहायक",
+        alertsTitle: "जोखिम अलर्ट सिस्टम",
+        coopTitle: "फसल बदलाव और सहकारी सलाह",
+        schemesTitle: "कृषि बीमा और ऋण",
+        nutrientTitle: "स्मार्ट पोषक तत्व योजनाकार",
+        sustainTitle: "सततता स्कोर (गेमिफाइड)",
+        yourPlanTitle: "आपकी फसल योजना",
+        labelCropName: "फसल का नाम",
+        labelLocation: "स्थान",
+        labelMarketCrop: "फसल चुनें",
+        labelMarketRange: "रेंज (सप्ताह)",
+        labelSoilId: "मिट्टी सैंपल आईडी",
+        labelSoilType: "मिट्टी प्रकार",
+      },
+      te: {
+        title: "అగ్రివిజన్",
+        subtitle: "రైతులకు తెలివైన సూచనలతో శక్తివర్ధకం",
+        pestTitle: "పంట రోగాలు & పీడకలు గుర్తింపు (AI)",
+        calendarTitle: "వ్యక్తిగత పంట క్యాలెండర్",
+        marketTitle: "అంచనా మార్కెట్ బుద్ధි",
+        soilTitle: "మట్టి సూక్ష్మజీవి స్కానర్ (నకిలీ)",
+        assistantTitle: "వర్చువల్ వ్యవసాయ సహాయం",
+        alertsTitle: "రిస్క్ అలర్ట్ సిస్టమ్",
+        coopTitle: "పంట మార్పిడి & సహకారం",
+        schemesTitle: "ఫార్మ్ బీమా & రుణాలు",
+        nutrientTitle: "స్మార్ట్ న్యూట్రియంట్ ప్లానర్",
+        sustainTitle: "సస్టెయినబిలిటీ స్కోరు",
+        yourPlanTitle: "మీ పంట ప్లాన్",
+        labelCropName: "పంట పేరు",
+        labelLocation: "స్థానం",
+        labelMarketCrop: "పంటను ఎంచుకోండి",
+        labelMarketRange: "పరిమాణం (వారాల)",
+        labelSoilId: "సాయిల్ సామ్పుల్ ID",
+        labelSoilType: "సాయిల్ రకం",
+      }
+    };
+
+    // utility to translate UI
+    function setLanguage(lang) {
+      const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
+      document.getElementById('title').innerText = t.title;
+      document.getElementById('subtitle').innerText = t.subtitle;
+      document.getElementById('pestTitle').innerText = t.pestTitle;
+      document.getElementById('calendarTitle').innerText = t.calendarTitle;
+      document.getElementById('marketTitle').innerText = t.marketTitle;
+      document.getElementById('soilTitle').innerText = t.soilTitle;
+      document.getElementById('assistantTitle').innerText = t.assistantTitle;
+      document.getElementById('alertsTitle').innerText = t.alertsTitle;
+      document.getElementById('coopTitle').innerText = t.coopTitle;
+      document.getElementById('schemesTitle').innerText = t.schemesTitle;
+      document.getElementById('nutrientTitle').innerText = t.nutrientTitle;
+      document.getElementById('sustainTitle').innerText = t.sustainTitle;
+      document.getElementById('yourPlanTitle').innerText = t.yourPlanTitle;
+
+      // labels
+      document.getElementById('labelCropName').innerText = t.labelCropName;
+      document.getElementById('labelLocation').innerText = t.labelLocation;
+      document.getElementById('labelMarketCrop').innerText = t.labelMarketCrop;
+      document.getElementById('labelMarketRange').innerText = t.labelMarketRange;
+      document.getElementById('labelSoilId').innerText = t.labelSoilId;
+      document.getElementById('labelSoilType').innerText = t.labelSoilType;
+    }
+
+    // init language
+    const languageSelector = document.getElementById('languageSelector');
+    setLanguage(languageSelector.value);
+    languageSelector.addEventListener('change', (e) => setLanguage(e.target.value));
+
+    /********************
+     * Voice (Speech-to-text)
+     ********************/
+    const voiceBtn = document.getElementById('voiceStartBtn');
+    const chatInput = document.getElementById('chatInput');
+    let recognition = null;
+    let ttsEnabled = true;
+    const ttsBtn = document.getElementById('ttsToggleBtn');
+    ttsBtn.addEventListener('click', () => {
+      ttsEnabled = !ttsEnabled;
+      ttsBtn.innerText = ttsEnabled ? '🔊 TTS' : '🔈 TTS Off';
+    });
+
+    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognition = new SR();
+      recognition.lang = 'en-IN'; // default; you may change based on languageSelector
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.onresult = (evt) => {
+        const spoken = evt.results[0][0].transcript.trim();
+        chatInput.value = spoken;
+        simulateChatResponse(spoken);
+      };
+      recognition.onerror = (e) => { console.warn('Speech recognition error', e); };
+    } else {
+      voiceBtn.disabled = true;
+      voiceBtn.title = 'Speech recognition not supported in this browser';
+    }
+
+    voiceBtn.addEventListener('click', () => {
+      if (!recognition) return;
+      // set recognition language to chosen UI lang if possible
+      const lang = languageSelector.value;
+      if (lang === 'hi') recognition.lang = 'hi-IN';
+      else if (lang === 'te') recognition.lang = 'te-IN';
+      else recognition.lang = 'en-IN';
+      recognition.start();
+    });
+
+    /********************
+     * Text-to-Speech helper
+     ********************/
+    function speak(text, lang='en-US') {
+      if (!ttsEnabled || !('speechSynthesis' in window)) return;
+      const u = new SpeechSynthesisUtterance(text);
+      // set voice language roughly based on UI
+      if (languageSelector.value === 'hi') u.lang = 'hi-IN';
+      else if (languageSelector.value === 'te') u.lang = 'te-IN';
+      else u.lang = 'en-IN';
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    }
+
+    /********************
+     * Chat assistant (predefined responses)
+     ********************/
+    document.getElementById('sendChatBtn').addEventListener('click', () => {
+      const q = chatInput.value.trim();
+      if (!q) return;
+      simulateChatResponse(q);
+    });
+
+    function appendChat(message, fromUser=false) {
+      const win = document.getElementById('chatWindow');
+      const div = document.createElement('div');
+      div.className = fromUser ? 'flex justify-end' : 'flex justify-start';
+      const bubble = document.createElement('div');
+      bubble.className = fromUser ? 'bg-green-100 text-green-800 p-2 rounded-lg max-w-[80%]' : 'bg-blue-100 text-blue-800 p-2 rounded-lg max-w-[80%]';
+      bubble.innerText = message;
+      div.appendChild(bubble);
+      win.appendChild(div);
+      win.scrollTop = win.scrollHeight;
+    }
+
+    function simulateChatResponse(question) {
+      appendChat(question, true);
+      // very simple keyword-based answers (demo)
+      const q = question.toLowerCase();
+      let reply = "Sorry, I couldn't understand. Try asking about soil, pests, or market.";
+      if (q.includes('soil')) reply = "Your soil looks healthy in demo. Apply compost every 30 days.";
+      else if (q.includes('pest') || q.includes('disease') || q.includes('leaf')) reply = "Detected leaf blight in demo. Use Neem oil spray once per week.";
+      else if (q.includes('price') || q.includes('market') || q.includes('sell')) reply = "Market trend shows price rise next 2 weeks. Best sell in 7-10 days (demo).";
+      else if (q.includes('loan') || q.includes('loan')) reply = "You can apply for low-interest microloan via demo NABARD scheme.";
+      appendChat(reply, false);
+      speak(reply);
+      chatInput.value = '';
+    }
+
+    /************************
+     * Pest image upload demo
+     ************************/
+    const fileUpload = document.getElementById('fileUpload');
+    const previewImage = document.getElementById('preview-image');
+    const imagePlaceholder = document.getElementById('image-placeholder');
+    const detectionResult = document.getElementById('detectionResult');
+
+    fileUpload.addEventListener('change', (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      if (f.size > 5 * 1024 * 1024) { alert('Please upload file under 5MB'); return; }
+      previewImage.src = URL.createObjectURL(f);
+      imagePlaceholder.style.display = 'none';
+      previewImage.style.display = 'block';
+      detectionResult.classList.add('hidden');
+    });
+
+    document.getElementById('analyzeBtn').addEventListener('click', () => {
+      // simulate an AI classification
+      const pests = [
+        { name: 'Leaf Blight', advice: 'Use Neem oil spray and remove affected leaves.'},
+        { name: 'Aphid Infestation', advice: 'Spray soap solution and introduce ladybugs.'},
+        { name: 'Powdery Mildew', advice: 'Improve airflow; apply potassium bicarbonate spray.'},
+        { name: 'Healthy', advice: 'No action needed. Maintain good irrigation.'}
+      ];
+      const chosen = pests[Math.floor(Math.random()*pests.length)];
+      document.getElementById('detectedLabel').innerText = Detected: ${chosen.name};
+      document.getElementById('detectedAdvice').innerText = chosen.advice;
+      detectionResult.classList.remove('hidden');
+      speak(Analysis complete. ${chosen.name}. ${chosen.advice});
+    });
+
+    // camera open (basic - uses file input capture on mobile)
+    document.getElementById('cameraBtn').addEventListener('click', () => {
+      // create temporary input to capture camera (on supported devices)
+      const temp = document.createElement('input');
+      temp.type = 'file';
+      temp.accept = 'image/*';
+      temp.capture = 'environment';
+      temp.onchange = (e) => {
+        const f = e.target.files[0];
+        if (f) {
+          previewImage.src = URL.createObjectURL(f);
+          imagePlaceholder.style.display = 'none';
+          previewImage.style.display = 'block';
+        }
+      };
+      temp.click();
+    });
+
+    /************************
+     * Market Intelligence (Chart.js)
+     ************************/
+    const marketCtx = document.getElementById('marketChart').getContext('2d');
+    let marketChart = null;
+
+    function generateMarketData(weeks, base) {
+      const labels = [];
+      const data = [];
+      let price = base;
+      for (let i=0;i<weeks;i++){
+        labels.push('W' + (i+1));
+        // small random walk
+        price += (Math.random()*6 - 3);
+        if (price < 10) price = 10 + Math.random()*5;
+        data.push(Math.round(price*100)/100);
+      }
+      return { labels, data };
+    }
+
+    document.getElementById('getMarketBtn').addEventListener('click', () => {
+      const crop = document.getElementById('marketCropSelect').value;
+      const weeks = Number(document.getElementById('marketWeeks').value) || 8;
+      if (!crop) { alert('Select a crop'); return; }
+      // base price per crop (demo ₹/kg)
+      const basePrices = { rice:40, wheat:30, corn:20, tomato:35, soybean:25 };
+      const base = basePrices[crop] || 30;
+      const m = generateMarketData(weeks, base);
+      if (marketChart) marketChart.destroy();
+      marketChart = new Chart(marketCtx, {
+        type: 'line',
+        data: {
+          labels: m.labels,
+          datasets: [{
+            label: ${crop.toUpperCase()} price (₹/kg),
+            data: m.data,
+            borderColor: 'rgba(34,197,94,0.9)',
+            backgroundColor: 'rgba(34,197,94,0.15)',
+            tension: 0.3,
+            pointRadius:4
+          }]
+        },
+        options: { responsive:true, plugins:{legend:{display:true}}}
+      });
+
+      // compute a simple "optimal sell time" (peak in simulated data)
+      const maxPrice = Math.max(...m.data);
+      const maxIndex = m.data.indexOf(maxPrice);
+      document.getElementById('optimalSell').innerText = Demo optimal sell: Week ${maxIndex+1} (approx. ₹${maxPrice}/kg).;
+      speak(Market trends simulated. Optimal sell is week ${maxIndex+1});
+    });
+
+    /************************
+     * FullCalendar for crop events
+     ************************/
+    document.addEventListener('DOMContentLoaded', function() {
+      const calendarEl = document.getElementById('calendar');
+      const calendar = new FullCalendar.Calendar(calendarEl, {
+        initialView: 'dayGridMonth',
+        height: 'auto',
+        events: [
+          // placeholder events (you will overwrite after clicking Get Plan)
+          { title: 'Demo: Sow', start: new Date().toISOString().split('T')[0] }
+        ]
+      });
+      calendar.render();
+      window._demoCalendar = calendar;
+    });
+
+    document.getElementById('getPlanBtn').addEventListener('click', () => {
+      const crop = (document.getElementById('cropName').value || 'Wheat').toLowerCase();
+      const loc = document.getElementById('cropLocation').value || 'Local area';
+      // simple demo scheduling logic based on crop
+      const today = new Date();
+      const events = [];
+      const planText = [];
+      if (crop.includes('rice')) {
+        events.push({ title:'Sow Rice', start: addDays(today, 7) });
+        events.push({ title:'Fertilize', start: addDays(today, 30) });
+        events.push({ title:'Irrigate heavily', start: addDays(today, 45) });
+        events.push({ title:'Harvest', start: addDays(today, 120) });
+        planText.push('Sow: in 1 week; Fertilize: in 1 month; Harvest: ~4 months (demo).');
+      } else if (crop.includes('tomato')) {
+        events.push({ title:'Transplant Tomato', start: addDays(today, 10) });
+        events.push({ title:'Fertilize', start: addDays(today, 25) });
+        events.push({ title:'Irrigate regularly', start: addDays(today, 35) });
+        events.push({ title:'Harvest', start: addDays(today, 75) });
+        planText.push('Transplant: in ~10 days; Harvest: ~2.5 months (demo).');
+      } else {
+        // generic
+        events.push({ title:'Sow', start: addDays(today, 7) });
+        events.push({ title:'Fertilize', start: addDays(today, 30) });
+        events.push({ title:'Harvest', start: addDays(today, 90) });
+        planText.push('Generic plan: Sow in 1 week; Harvest in ~3 months (demo).');
+      }
+
+      // update calendar
+      const cal = window._demoCalendar;
+      cal.removeAllEvents();
+      events.forEach(ev => cal.addEvent({ title: ev.title, start: ev.start }));
+      // update text
+      document.getElementById('cropPlanResult').innerText = Crop: ${crop.toUpperCase()} | Location: ${loc}\n + planText.join(' ');
+      speak(Personalized plan ready for ${crop});
+    });
+
+    function addDays(date, days) {
+      const d = new Date(date.getTime());
+      d.setDate(d.getDate() + days);
+      return d.toISOString().split('T')[0];
+    }
+
+    /************************
+     * Soil scan simulation
+     ************************/
+    document.getElementById('scanSoilBtn').addEventListener('click', () => {
+      // fake results depending on soil type
+      const t = document.getElementById('soilType').value;
+      let microbial = 'Moderate', nutrient = 'Moderate', rec = 'Add compost monthly', score = 60;
+      if (t === 'loam') { microbial='High'; nutrient='High'; rec='Maintain with compost'; score = 85; }
+      if (t === 'sandy') { microbial='Low'; nutrient='Low'; rec='Add organic matter & biochar'; score = 45; }
+      if (t === 'clay') { microbial='Moderate'; nutrient='High (but poorly drained)'; rec='Improve drainage & add compost'; score = 65; }
+      if (t === 'silty') { microbial='Good'; nutrient='Good'; rec='Maintain pH and compost'; score = 75; }
+
+      document.getElementById('microbialActivity').innerText = microbial;
+      document.getElementById('nutrientAvail').innerText = nutrient;
+      document.getElementById('soilRec').innerText = rec;
+      document.getElementById('soilHealthBar').style.width = score + '%';
+      document.getElementById('soilReport').classList.remove('hidden');
+      speak(Soil scan complete. Microbial activity: ${microbial}. Recommendation: ${rec});
+    });
+
+    /************************
+     * Nutrient planner
+     ************************/
+    document.getElementById('getNutrientBtn').addEventListener('click', () => {
+      const crop = document.getElementById('nutrCrop').value;
+      const soil = document.getElementById('nutrSoil').value;
+      // demo recommendations
+      const recs = {
+        wheat: { high: ['N: 80kg/ha','P: 40kg/ha','K: 30kg/ha'], medium: ['N:60','P:30','K:20'], low: ['N:40','P:20','K:10'] },
+        rice: { high: ['N:100','P:50','K:40'], medium: ['N:80','P:40','K:30'], low: ['N:60','P:30','K:20'] },
+        corn: { high: ['N:120','P:60','K:50'], medium: ['N:90','P:45','K:35'], low: ['N:60','P:30','K:20'] },
+        tomato: { high: ['N:80','P:50','K:60'], medium: ['N:60','P:35','K:40'], low: ['N:40','P:25','K:30'] },
+      };
+      const cropKey = (crop||'wheat').toLowerCase();
+      const chosen = recs[cropKey] ? recs[cropKey][soil] : ['N:50','P:25','K:25'];
+      const html = <table class="w-full small"><tr><th class="text-left">Nutrient</th><th class="text-left">Quantity</th></tr> +
+        chosen.map(r => {
+          const parts = r.split(':');
+          return <tr><td>${parts[0]}</td><td>${parts[1]}</td></tr>;
+        }).join('') + '</table>';
+      document.getElementById('nutrientTable').innerHTML = html;
+      document.getElementById('nutrientResult').classList.remove('hidden');
+      speak(Nutrient recommendation ready for ${crop});
+    });
+
+    /************************
+     * Crop Swap & Co-op
+     ************************/
+    document.getElementById('currentCropSelect').addEventListener('change', (e) => {
+      const v = e.target.value;
+      const rec = {
+        rice: 'Consider Pulses (Lentils) - higher profit in demo. Neighbors open for co-op on Corn.',
+        wheat: 'Consider Barley or Mustard. Nearby farms interested in barley co-op.',
+        corn: 'Switch to Soybeans for rotational benefits. Neighbors growing soy.',
+        cotton: 'Switch to Maize in demo; check local demand first.'
+      };
+      document.getElementById('coopResult').innerText = rec[v] || 'No recommendation available.';
+      speak(Recommendation: ${rec[v] || 'No data'});
+    });
+
+    /************************
+    * Risk Alerts dynamic add
+    *************************/
+    document.getElementById('addRandomAlertBtn').addEventListener('click', () => {
+      const list = document.getElementById('alertsList');
+      const samples = [
+        'URGENT: Flood risk in low-lying fields tomorrow.',
+        'ALERT: High chance of fungal outbreak this week.',
+        'NOTICE: Local market closed on Monday - plan deliveries.',
+        'ALERT: Fertilizer price hike expected next week.'
+      ];
+      const pick = samples[Math.floor(Math.random()*samples.length)];
+      const div = document.createElement('div');
+      div.className = 'p-3 rounded-lg bg-yellow-50 text-yellow-700';
+      div.innerText = pick;
+      list.prepend(div);
+      speak(pick);
+    });
+
+    /************************
+     * Insurance & Loans (demo)
+     ************************/
+    document.getElementById('schemeBtn').addEventListener('click', () => {
+      const area = Number(document.getElementById('areaInput').value) || 1;
+      // demo rules
+      const sugg = area <= 2 ? 'Small farmer microloan @ 4% (demo). Kisan Suraksha recommended.' : 'NABARD equipment loan suggestion (demo).';
+      document.getElementById('schemeResult').innerText = sugg;
+      speak(Scheme suggestion: ${sugg});
+    });
+
+    /************************
+     * Gamified Sustainability Score
+     ************************/
+    document.getElementById('calcScoreBtn').addEventListener('click', () => {
+      const water = Number(document.getElementById('waterInput').value) || 0;
+      const pest = Number(document.getElementById('pestInput').value) || 0;
+      // simple scoring: lower usages => higher score
+      let score = Math.max(0, 100 - Math.round((water/50) + (pest/2)));
+      let badge = 'Bronze';
+      if (score >= 80) badge = 'Gold';
+      else if (score >= 60) badge = 'Silver';
+      document.getElementById('scoreBadge').innerHTML = <div class="badge" style="background:${badge==='Gold'?'#f59e0b':badge==='Silver'?'#93c5fd':'#fca5a5'}">${badge} — ${score}%</div>;
+      speak(Your sustainability score is ${score} percent, ${badge} level);
+    });
+
+    /************************
+     * Simple drone map animation (SVG)
+     ************************/
+    // Create a tiny animated SVG path inside coopMap
+    const coopMap = document.getElementById('coopMap');
+    coopMap.innerHTML = `<svg viewBox="0 0 200 120" class="w-full h-full">
+      <rect x="0" y="0" width="200" height="120" rx="8" fill="#f8fafc" stroke="#e6eef6"></rect>
+      <circle cx="30" cy="30" r="6" fill="#16a34a"></circle>
+      <circle cx="170" cy="90" r="6" fill="#16a34a"></circle>
+      <path id="dpath" d="M30 30 C80 20,120 60,170 90" stroke="#0ea5a4" stroke-width="2" fill="none" stroke-dasharray="4"/>
+      <circle id="drone" r="4" fill="#0ea5a4" />
+    </svg>`;
+    // move the drone along the curve (demo)
+    const drone = document.getElementById('drone');
+    const path = document.getElementById('dpath');
+    if (drone && path) {
+      const pathLen = path.getTotalLength();
+      let tpos = 0;
+      setInterval(() => {
+        tpos += 3;
+        if (tpos > pathLen) tpos = 0;
+        const p = path.getPointAtLength(tpos);
+        drone.setAttribute('cx', p.x);
+        drone.setAttribute('cy', p.y);
+      }, 100);
+    }
+
+    /************************
+     * Simple page init speak welcome
+     ************************/
+    speak('Welcome to AgriVision demo. Use the voice button to ask questions.');
+
+    // End of script
+  </script>
+</body>
+</html>
